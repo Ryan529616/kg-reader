@@ -1,0 +1,19 @@
+{
+  "name": "kg-reader",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A PDF reader for Windows that explains what you are reading, with your own Claude, ChatGPT or Gemini account",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server/server.mjs"
+  },
+  "dependencies": {
+    "acorn": "^8.19.2",
+    "katex": "^0.19.1",
+    "pdfjs-dist": "^6.5.438"
+  }
+}
