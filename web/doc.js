@@ -63,7 +63,7 @@ async function openPdf(data, meta) {
     walk(tree, 0);
     return Promise.all(flat.map(async ({ dest, ...i }) => ({ ...i, ...(dest ? await place(dest) : null) })));
   }
-  return { ...meta, kind: 'pdf', pages: pdf.numPages, close: () => task.destroy(), bytes: () => pdf.getData(), place, outline,
+  return { ...meta, kind: 'pdf', pages: pdf.numPages, close: () => task.destroy(), bytes: () => pdf.getData(), title: async () => (await pdf.getMetadata()).info?.Title, place, outline,
     page: n => { if (!cache.has(n)) cache.set(n, pdf.getPage(n).then(pdfPage)); return cache.get(n); } };
 }
 

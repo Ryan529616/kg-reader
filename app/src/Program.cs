@@ -2,6 +2,7 @@
 //   KGReader.exe [file.pdf ...]   open the reader, or these files
 //   KGReader.exe --tray           only wait in the tray
 //   KGReader.exe --quit           end the running one
+//   KGReader.exe --forget         before it is removed: no start with Windows and no place in "open with" any more, as far as they are this program's
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -45,6 +46,7 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        if (args.Contains("--forget")) { try { if (Setup.AtLogin) Setup.AtLogin = false; if (Setup.OpenWith) Setup.OpenWith = false; return 0; } catch { return 1; } }
         using var mutex = new Mutex(false, @"Local\" + Key);
         bool first; try { first = mutex.WaitOne(0); } catch (AbandonedMutexException) { first = true; }
         if (!first) return Send(args) ? 0 : 2;
@@ -61,7 +63,7 @@ static class Program
             stop.Cancel();
             return 0;
         }
-        catch (Exception e) { Log("failed: " + e); MessageBox.Show("KG Reader 打不開。\n細節在 " + Path.Combine(Data, "app.log"), "KG Reader"); return 1; }
+        catch (Exception e) { Log("failed: " + e); MessageBox.Show(Words.T("KG Reader 打不開。\n細節在 ", "KG Reader could not start.\nDetails are in ") + Path.Combine(Data, "app.log"), "KG Reader"); return 1; }
         finally { mutex.ReleaseMutex(); }
     }
 

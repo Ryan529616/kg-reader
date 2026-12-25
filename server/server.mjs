@@ -248,7 +248,7 @@ const api = {
     return inLines(res, async (tell, signal) => {
       const useOpen = mode === 'normal' && b.quick !== true; if (replace) agent.restart(b.chatId);
       const r = await agent.chat({ edition: ed && { now: ed, first: homeEd, names: lessons.EDITIONS }, name: clip(b.doc.name, 260), total: +b.doc.pages || 1, about: b.doc.kind === 'lesson' ? lessons.about(b.doc.lesson, useOpen) : '', pages, omitted, images, page, quote, question, history, kg, model: b.model, quick: b.quick === true, hush: mode === 'private', signal, onDelta: s => tell({ delta: s }),
-        open: useOpen ? { ...openWith(tell), key: b.chatId, resume: session?.id, seen: session || { pages: [], images: [], turns: 0 }, name: `KG Reader：${clip(b.doc.name, 80)}` } : null });
+        open: useOpen ? { ...openWith(tell), key: b.chatId, resume: session?.id, seen: session || { pages: [], images: [], turns: 0 }, name: say(`KG Reader：${clip(b.doc.name, 80)}`) } : null });
       const turn = { id: store.newId(), at: new Date().toISOString(), question, ...(quote ? { quote } : {}), ...(look.length ? { look } : {}), page, ...(ed && { ed }), mode, ...(b.quick === true && { quick: true }), answer: r.answer, ms: r.ms, model: r.model, ...(r.steps?.length ? { steps: r.steps } : {}),
         sent: { text: pages.map(p => p.n), images: images.map(i => i.page), omitted, ...(kg.length ? { kg: kg.map(({ title, status }) => ({ title, status })) } : {}) } };
       const saved = store.addChatTurn({ doc: home === b.doc.sha256 ? b.doc : { sha256: home, kind: 'lesson' }, chatId: b.chatId, turn, mode, session: r.session && { vendor, ...r.session }, replace, visit, keep: mode === 'normal' || settings().keepPrivate });
@@ -283,7 +283,7 @@ const DENY = {
   token: '伺服器重新啟動過，請重新整理這一頁再試。', host: '不接受這個網址。', origin: '不接受其他網頁的要求。', site: '不接受其他網頁的要求。',
 };
 const server = http.createServer(async (req, res) => {
-  let url; try { url = new URL(req.url, 'http://x'); } catch { return send(res, 400, { error: { code: 'input', message: '網址不對。' } }); }
+  let url; try { url = new URL(req.url, 'http://x'); } catch { return send(res, 400, { error: { code: 'input', message: say('網址不對。') } }); }
   const no = refuse(req, url);
   if (no) return send(res, 403, { error: { code: 'denied-' + no, message: say(DENY[no]) } });
   try {
@@ -295,12 +295,12 @@ const server = http.createServer(async (req, res) => {
       const pdf = req.method === 'GET' && url.pathname.match(/^\/api\/lesson\/([a-z0-9-]{2,61})\/source\/([\w-]{1,41})$/);
       if (pdf) return send(res, 200, lessons.sourceFile(pdf[1], pdf[2]), 'application/pdf');
       const fn = api[`${req.method} ${url.pathname}`];
-      if (!fn) return send(res, 404, { error: { code: 'none', message: '沒有這個功能。' } });
+      if (!fn) return send(res, 404, { error: { code: 'none', message: say('沒有這個功能。') } });
       const visit = /^[a-z0-9]{6,40}$/.exec(req.headers['x-kgr-visit'] || '')?.[0] || 'none';
       const out = await fn(req.method === 'POST' ? await readBody(req) : {}, res, visit); if (req.method === 'POST' && !/backup|place|shelves$|counts$|notes$/.test(url.pathname)) backup.touch();
       return res.headersSent ? undefined : send(res, 200, out);
     }
-    if (req.method !== 'GET') return send(res, 405, { error: { code: 'none', message: '不支援。' } });
+    if (req.method !== 'GET') return send(res, 405, { error: { code: 'none', message: say('不支援。') } });
     if (url.pathname === '/health') return send(res, 200, { app: 'kg-reader' });
     if (url.pathname === '/') {
       choose(config.language || settings().ui, req.headers['accept-language']);
@@ -335,7 +335,7 @@ async function listen() {
     const err = await new Promise(ok => { const f = e => ok(e); server.once('error', f); server.listen(port, config.host, () => { server.off('error', f); ok(null); }); });
     if (!err) return true;
     if (err.code !== 'EADDRINUSE' && err.code !== 'EACCES') throw err;
-    if (await isOurs(port)) { const u = `http://127.0.0.1:${port}/`; console.log(config.app ? 'KGR_BUSY ' + u : 'KG Reader 已經在執行：' + u); openBrowser(u); return false; }
+    if (await isOurs(port)) { const u = `http://127.0.0.1:${port}/`; console.log(config.app ? 'KGR_BUSY ' + u : say(`KG Reader 已經在執行：${u}`)); openBrowser(u); return false; }
   }
   throw new Error(`${config.port} 到 ${config.port + config.portTries - 1} 的埠都被占用。`);
 }
@@ -343,10 +343,10 @@ choose(config.language || settings().ui, Intl.DateTimeFormat().resolvedOptions()
 listen().then(ok => {
   if (!ok) return;
   const u = `http://127.0.0.1:${port}/`;
-  console.log(config.app ? 'KGR_READY ' + u : `KG Reader 已啟動：${u}\n關掉這個視窗就會停止。`);
+  console.log(config.app ? 'KGR_READY ' + u : say(`KG Reader 已啟動：${u}\n關掉這個視窗就會停止。`));
   notes.refresh(); backup.begin(); openBrowser(u);
   if (config.app) { // the program's end closes this input; running questions are stopped first
     const end = () => { server.close(); server.closeAllConnections(); setTimeout(() => process.exit(0), 300); };
     process.stdin.on('end', end).on('error', end).resume();
   }
-}).catch(e => { console.error('啟動失敗：' + e.message); process.exitCode = 1; });
+}).catch(e => { console.error(say(`啟動失敗：${say(e.message)}`)); process.exitCode = 1; });

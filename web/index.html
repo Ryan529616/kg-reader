@@ -89,27 +89,6 @@
   <div id="find" role="search" hidden></div>
   <div id="pens" role="toolbar" aria-label="螢光筆顏色" hidden></div>
   <button id="ret" hidden></button>
-  <section id="empty"><div class="st">
-   <button id="bBack" class="ln" hidden><svg class="ic"><use href="#i-back"/></svg><span></span></button>
-   <section id="ready" class="setup" hidden></section>
-   <div class="dz"><i class="nw"></i><i class="ne"></i><i class="sw"></i><i class="se"></i>
-    <div class="lead"><h1>打開一篇論文或一張圖片</h1>
-     <p>拖進這個框、從電腦裡選檔，或直接貼上截圖。PDF 最大 200 MB，圖片可以是 PNG、JPEG、WebP。</p>
-     <button id="bOpen2" class="pri"><svg class="ic"><use href="#i-open"/></svg>選檔</button>
-     <p id="emsg" class="fg" role="alert" hidden></p></div>
-    <div id="spec" aria-hidden="true"></div>
-   </div>
-   <section id="ws" hidden></section>
-   <section id="recent" hidden></section>
-   <section id="lessons" hidden></section>
-   <ul class="how">
-    <li><svg class="ic"><use href="#i-doc"/></svg><div><b>問整篇</b>重點、方法、數字、限制。點回答裡的頁碼，會跳到原文並標出來。</div></li>
-    <li><svg class="ic"><use href="#i-text"/></svg><div><b>按住 S 選一段文字</b>解釋、翻譯、畫線，或問自己的問題。平常選字不會跳出東西。</div></li>
-    <li><svg class="ic"><use href="#i-frame"/></svg><div><b>框一個公式、圖或電路</b>先寫出它讀到什麼，再解釋。</div></li>
-   </ul>
-   <p class="fine">用你自己登入的 Claude、ChatGPT 或 Gemini 回答，不需要 API key。提問時，文件的文字和頁面畫面會送給你選的那一家，所以有保密協定（NDA）的文件不要問。PDF 不會被複製，問答紀錄存在這台電腦。</p>
-  </div></section>
-  <nav id="shelf" aria-label="工作區" hidden></nav>
   <div id="toast" role="status" hidden></div>
   <div id="drop" hidden>放開就會打開這個檔案</div>
  </div>
@@ -127,6 +106,32 @@
     <div class="opt"><select id="mdl" class="pick" aria-label="用哪個模型回答"></select><span class="dials"><label class="dial" title="思考強度：越高想得越久、越準，也用掉越多額度"><svg class="ic"><use href="#i-bulb"/></svg><select id="eff" class="pick" aria-label="思考強度"></select></label><label class="dial"><svg class="ic"><use href="#i-hand"/></svg><select id="perm" class="pick" aria-label="動手前要不要先問你"></select></label><button id="go" class="pri sq" type="submit"></button></span></div></div>
    <p id="nda"></p></form>
  </aside>
+ <section id="empty"><div class="st">
+  <section id="ready" class="setup" hidden></section>
+  <div class="dz"><i class="nw"></i><i class="ne"></i><i class="sw"></i><i class="se"></i>
+   <div class="lead"><h1>打開一篇論文或一張圖片</h1>
+    <p>拖進這個框、從電腦裡選檔，或直接貼上截圖。PDF 最大 200 MB，圖片可以是 PNG、JPEG、WebP。</p>
+    <button id="bOpen2" class="pri"><svg class="ic"><use href="#i-open"/></svg>選檔</button>
+    <p id="emsg" class="fg" role="alert" hidden></p></div>
+   <div id="spec" aria-hidden="true"></div>
+  </div>
+  <ul class="how">
+   <li><svg class="ic"><use href="#i-doc"/></svg><div><b>問整篇</b>重點、方法、數字、限制。點回答裡的頁碼，會跳到原文並標出來。</div></li>
+   <li><svg class="ic"><use href="#i-text"/></svg><div><b>按住 S 選一段文字</b>解釋、翻譯、畫線，或問自己的問題。平常選字不會跳出東西。</div></li>
+   <li><svg class="ic"><use href="#i-frame"/></svg><div><b>框一個公式、圖或電路</b>先寫出它讀到什麼，再解釋。</div></li>
+  </ul>
+  <p class="fine">用你自己登入的 Claude、ChatGPT 或 Gemini 回答，不需要 API key。提問時，文件的文字和頁面畫面會送給你選的那一家，所以有保密協定（NDA）的文件不要問。PDF 不會被複製，問答紀錄和首頁的縮圖都存在這台電腦。</p>
+ </div>
+ <div id="home" hidden>
+  <div id="hlist">
+   <div id="hopen"><button id="bBack" class="ln" hidden><svg class="ic"><use href="#i-back"/></svg><span></span></button></div>
+   <div id="htabs" class="tabs" role="tablist" aria-label="清單"></div>
+   <section id="recent" role="tabpanel" aria-label="最近" hidden></section>
+   <section id="wsp" role="tabpanel" aria-label="工作區" hidden><nav id="shelf" data-ws="" aria-label="工作區"></nav><div id="ws" hidden></div></section>
+   <section id="lessons" role="tabpanel" aria-label="教材" hidden></section>
+  </div>
+  <div id="pre"><div id="show" hidden></div><div id="hdrop" aria-hidden="true">放開就會打開這個檔案</div></div>
+ </div></section>
 </div>
 </div>
 <div id="selpop" role="toolbar" aria-label="選取的文字" hidden></div><div id="openm" role="menu" aria-label="打開檔案" hidden></div><div id="whym" role="dialog" aria-label="這一版要處理的地方" hidden></div><div id="laym" role="dialog" aria-label="版面" hidden></div><div id="shelm" role="menu" aria-label="工作區" hidden></div>

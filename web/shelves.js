@@ -1,4 +1,4 @@
-// Workspaces: papers, pictures and lessons that belong together, in groups that can lie inside one another. The groups are the column on the
+// Workspaces: papers, pictures and lessons that belong together, in groups that can lie inside one another. The groups are one of the lists on the
 // start page; next to the pages, a tab lists the other files of the workspace the open one is in. Only names and places are kept
 // (server/shelves.mjs), so nothing here ever moves, copies or deletes a file.
 import { api } from './api.js';
@@ -14,10 +14,10 @@ export const itemOf = o => (o.lesson || o.kind === 'lesson' ? { sha: 'lesson ' +
 export const carry = o => `draggable="true" data-it="${esc(JSON.stringify(itemOf(o)))}"`;
 export const putBtn = `<button type="button" class="sq put" data-put aria-label="放進工作區" title="放進工作區" aria-haspopup="menu">${icon('shelf')}</button>`;
 
-/** @param {object} o  from app.js: doc(), host, choose(file, event), last(id) edition, limits, pick(), row(item, counts, buttons), toast, did, get, set, home() to show the start page */
+/** @param {object} o  from app.js: doc(), host, choose(file, event), last(id) edition, limits, pick(), row(item, counts, buttons), look(item, counts, open) for the picture on the right, toast, did, get, set, home() to show the workspaces on the start page, tab() to turn to them there, painted(number of workspaces, or false) */
 export function setupShelves(o) {
   const col = $('shelf'), view = $('ws'), pane = $('shp'), menu = $('shelm'), page = $('empty');
-  let list = [], counts = {}, at = '', // `at`: the workspace on show, '' for the start page itself
+  let list = [], counts = {}, at = '', // `at`: the workspace on show below their names
       naming = null, dragging = null, folded = new Set(o.get('shelfShut', [])), sort = o.get('shelfSort', 'at'), from = null;
   const me = { on: false, load, paint, opened, dropped, over, close, show, get at() { return at; } };
   const get = id => list.find(s => s.id === id), label = x => x.title || x.name, order = (a, b) => a.name.localeCompare(b.name, TAG, { numeric: true });
@@ -26,12 +26,13 @@ export function setupShelves(o) {
   const sorted = l => (sort === 'name' ? [...l].sort((a, b) => label(a).localeCompare(label(b), TAG, { numeric: true })) : [...l].reverse());
   const holding = sha => flat().map(x => x.s).filter(s => s.items.some(x => x.sha === sha));
 
+  const some = () => (me.on ? list.length : false);
   function take(l) { list = l; files.held.clear(); for (const s of l) for (const x of s.items) files.held.add(x.sha); if (at && !get(at)) at = ''; }
   async function load() { try { const r = await api('shelves', { id: at }); take(r.list); if (r.done) counts = r.done; me.on = true; } catch { me.on = false; } $('nWs').hidden = !me.on; }
   /** `said`: what to tell the reader, with `back` as the way to undo it. */
   async function change(b, said, back) { try { const r = await api('shelves/change', b); take(r.list); paint(); if (said) (back ? o.did(said, back) : o.toast(said)); return r; } catch (e) { o.toast(e.message); paint(); } }
 
-  /* ---------- the column on the start page ---------- */
+  /* ---------- the workspaces on the start page ---------- */
   const input = (value, up) => `<div class="wr nm" style="--l:${up ? depth(up) : 0}"><input id="wsn" maxlength="80" value="${esc(value)}" placeholder="工作區名稱" aria-label="工作區名稱" autocomplete="off" spellcheck="false"></div>`;
   const depth = id => { let n = 1; for (let s = get(id); s?.up; s = get(s.up)) n++; return n; };
   function branch(up) {
@@ -41,24 +42,27 @@ export function setupShelves(o) {
     }).join('');
   }
   function paint() {
-    const was = document.activeElement?.closest?.('[data-ws]')?.dataset.ws, top = view.closest('#empty').scrollTop;
-    const show = me.on && (page.classList.contains('back') || list.length > 0); col.hidden = !show; page.classList.toggle('hasw', show); page.classList.toggle('inws', show && !!at);
-    col.innerHTML = `<div class="wr${at ? '' : ' on'}" data-ws=""><button type="button" class="wn" data-at=""${at ? '' : ' aria-current="true"'}>${icon('home')}<span>首頁</span></button></div><div class="wh"><h2>工作區</h2><button type="button" class="sq" data-new aria-label="新工作區" title="新工作區">${icon('plus')}</button></div>${branch('') || '<p class="by">把同一個主題的論文和教材放在一起。按右上的 ＋ 建一個，再把右邊的檔案拖過來。</p>'}`;
-    view.hidden = !(show && at); if (at) paintView(); paintPane(); page.scrollTop = top;
+    const was = document.activeElement?.closest?.('[data-ws]')?.dataset.ws, top = col.closest('#hlist').scrollTop;
+    col.innerHTML = `${branch('') || '<p class="by">把同一個主題的檔案放在一起，像資料夾一樣，可以分層。檔案留在原來的地方，不會搬走或複製。</p>'}<button type="button" class="nw0" data-new>${icon('plus')}新工作區</button>`;
+    view.hidden = !at; if (at) paintView(); paintPane(); o.painted(some()); col.closest('#hlist').scrollTop = top;
     if (naming) { const i = $('wsn'); i?.focus(); i?.select(); } else if (was !== undefined) col.querySelector(`[data-ws="${was}"] .wn`)?.focus({ preventScroll: true });
   }
-  /** Shows a workspace, or with '' what the start page always had. */
-  async function show(id) { at = id; naming = null; page.scrollTop = 0; paint(); if (id) { await load(); if (at === id) paint(); } }
+  /** Shows what is in a workspace. */
+  async function show(id) { at = id; naming = null; paint(); if (id) { await load(); if (at === id) paint(); } }
 
   /* ---------- one workspace ---------- */
   function paintView() {
     const s = get(at), up = []; for (let u = get(s.up); u; u = get(u.up)) up.unshift(u);
     const btns = x => `<button type="button" class="sq b2" data-name aria-label="改顯示的名稱" title="改顯示的名稱，檔名不會變">${icon('edit')}</button><button type="button" class="sq" data-out aria-label="從這個工作區拿掉" title="從這個工作區拿掉，不會刪檔案">${icon('close')}</button>`;
-    const rows = s => sorted(s.items).map(x => `<div class="ri" draggable="true" data-of="${s.id}" data-it="${esc(JSON.stringify(x))}">${o.row({ ...x, name: label(x) }, counts[x.sha])}${btns(x)}</div>`).join('');
+    const rows = s => sorted(s.items).map(x => `<div class="ri" data-v="${s.id} ${esc(x.sha)}" draggable="true" data-of="${s.id}" data-it="${esc(JSON.stringify(x))}">${o.row({ ...x, name: label(x) }, counts[x.sha])}${btns(x)}</div>`).join('');
     const parts = below(s.id).slice(1).map(get).map(k => `<section data-ws="${k.id}"><h3><button type="button" data-at="${k.id}">${esc(names(k, s))}</button></h3><div class="rl">${rows(k) || '<p class="by none">還沒有檔案。</p>'}</div></section>`).join('');
     view.dataset.ws = s.id;
-    view.innerHTML = `<div class="rh">${up.length ? `<p class="cr">${up.map(u => `<button type="button" class="ln" data-at="${u.id}">${esc(u.name)}</button>`).join('')}</p>` : ''}<h2>${esc(s.name)}</h2>${many(s.id) > 1 ? `<select class="pick" data-sort aria-label="排列">${Object.entries(SORTS).map(([k, t]) => `<option value="${k}"${k === sort ? ' selected' : ''}>${t}</option>`).join('')}</select>` : ''}<button type="button" class="ln" data-add>${icon('plus')}加檔案</button></div><div class="rl">${rows(s) || (parts ? '' : `<div class="nil">${icon('shelf')}<h3>還沒有檔案</h3><p>按「加檔案」一次選好幾份，或從檔案總管拖進來。首頁上的檔案也可以拖到左邊的名稱上。檔案會留在原來的地方，不會複製。</p></div>`)}</div>${parts}`;
+    view.innerHTML = `<div class="rh">${up.length ? `<p class="cr">${up.map(u => `<button type="button" class="ln" data-at="${u.id}">${esc(u.name)}</button>`).join('')}</p>` : ''}<h2>${esc(s.name)}</h2>${many(s.id) > 1 ? `<select class="pick" data-sort aria-label="排列">${Object.entries(SORTS).map(([k, t]) => `<option value="${k}"${k === sort ? ' selected' : ''}>${t}</option>`).join('')}</select>` : ''}<button type="button" class="ln" data-add>${icon('plus')}加檔案</button></div><div class="rl">${rows(s) || (parts ? '' : `<div class="nil">${icon('shelf')}<h3>還沒有檔案</h3><p>按「加檔案」一次選好幾份，或從檔案總管拖進來。「最近」裡的檔案，也可以拖到上面的「工作區」，再放到名稱上。</p></div>`)}</div>${parts}`;
   }
+  /** What the picture on the right needs about one row. */
+  me.look = r => { const x = JSON.parse(r.dataset.it); return o.look({ ...x, title: x.title }, counts[x.sha], e => open(x, e)); };
+  /** Coming here without having picked one: the first is as good as any. */
+  me.enter = () => { if (!at && list.length && !naming) show(flat()[0].s.id); };
   const names = (k, top) => { const l = [k.name]; for (let u = get(k.up); u && u !== top; u = get(u.up)) l.unshift(u.name); return l.join(' / '); };
 
   /* ---------- next to the pages ---------- */
@@ -104,19 +108,21 @@ export function setupShelves(o) {
 
   /* ---------- dragging ---------- */
   const target = e => { const t = e.target.closest?.('[data-ws]'); return t && (dragging?.shelf ? !below(dragging.shelf).includes(t.dataset.ws) && (get(dragging.shelf).up || '') !== t.dataset.ws : t.dataset.ws && dragging?.of !== t.dataset.ws) && t; };
+  /** Held over the name of this list, it comes to the front, to drop the file on a workspace. */
+  const lead = e => { if (e.target.closest?.('[data-h=wsp]')) o.tab(); };
   const light = t => { for (const x of document.querySelectorAll('[data-ws].to')) if (x !== t) x.classList.remove('to'); t?.classList.add('to'); };
   /** A file from outside is held over the page: true when a workspace would take it. */
-  function over(e) { const t = me.on && !page.hidden && target(e); light(t || null); return !!t; }
+  function over(e) { lead(e); const t = me.on && !page.hidden && target(e); light(t || null); return !!t; }
   function dropped(e) {
     const t = me.on && !page.hidden && target(e); light(null); if (!t) return false;
     const got = [...e.dataTransfer.items].filter(i => i.kind === 'file').map(i => ({ file: i.getAsFile(), handle: i.getAsFileSystemHandle?.().catch(() => null) })).filter(x => x.file); add(t.dataset.ws, got); return true;
   }
-  $('stage').addEventListener('dragstart', e => {
+  $('empty').addEventListener('dragstart', e => {
     const s = e.target.closest?.('#shelf [data-ws][draggable]'), x = !s && e.target.closest?.('[draggable][data-it]'); if (!s && !x) return;
     dragging = s ? { shelf: s.dataset.ws } : { item: JSON.parse(x.dataset.it), of: x.dataset.of }; e.dataTransfer.setData(INNER, '1'); e.dataTransfer.effectAllowed = s ? 'move' : 'copy'; close();
   });
-  $('stage').addEventListener('dragover', e => { if (!dragging) return; const t = target(e); light(t || null); if (t) { e.preventDefault(); e.dataTransfer.dropEffect = dragging.shelf ? 'move' : 'copy'; } });
-  $('stage').addEventListener('drop', e => {
+  $('empty').addEventListener('dragover', e => { if (!dragging) return; lead(e); const t = target(e); light(t || null); if (t) { e.preventDefault(); e.dataTransfer.dropEffect = dragging.shelf ? 'move' : 'copy'; } });
+  $('empty').addEventListener('drop', e => {
     if (!dragging) return; e.preventDefault(); const t = target(e), { shelf, item } = dragging; dragging = null; light(null); if (!t) return;
     if (item) return put(t.dataset.ws, [item]); const s = get(shelf), was = s.up; folded.delete(t.dataset.ws); change({ op: 'move', id: shelf, up: t.dataset.ws }, t.dataset.ws ? `「${s.name}」移到「${get(t.dataset.ws).name}」裡了` : `「${s.name}」移到最上層了`, () => change({ op: 'move', id: shelf, up: was }));
   });

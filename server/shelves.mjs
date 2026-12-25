@@ -40,6 +40,6 @@ export function change(b) {
 }
 /** How much was done with each file of a workspace and of those inside it. */
 export function done(id) {
-  const l = list(), all = id => [...(l.find(s => s.id === id)?.items || []), ...l.filter(s => s.up === id).flatMap(s => all(s.id))], of = x => { if (x.kind !== 'lesson') return counts(x.sha); const r = records(x.sha.slice(7)).map(y => y.sha), n = r.map(y => counts(y)); return { marks: n.reduce((a, y) => a + y.marks, 0), asks: n.reduce((a, y) => a + y.asks, 0) }; };
+  const l = list(), all = id => [...(l.find(s => s.id === id)?.items || []), ...l.filter(s => s.up === id).flatMap(s => all(s.id))], of = x => { if (x.kind !== 'lesson') return counts(x.sha); const r = records(x.sha.slice(7)).map(y => y.sha), n = r.map(y => counts(y)); return { marks: n.reduce((a, y) => a + y.marks, 0), asks: n.reduce((a, y) => a + y.asks, 0), last: n.map(y => y.last).filter(Boolean).sort((a, b) => a.at.localeCompare(b.at)).at(-1) || null }; };
   return Object.fromEntries(all(id).map(x => { try { return [x.sha, of(x)]; } catch { return [x.sha, { marks: 0, asks: 0 }]; } }));
 }

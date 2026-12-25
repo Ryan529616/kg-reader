@@ -4,6 +4,8 @@
 //   "{0} 個問題": "{0} {0|question|questions}"  one or many
 //   "關@web/view.js": "Close"                   only for the text in that file
 //   "一般知識": null                            not a text but a value the program compares: it stays
+// What stands in the source in both languages next to each other is left alone: {zh: …, en: …}, and word('…', '…'), which picks by the language of a lesson.
+// `node tools/locale.mjs` lists what is missing or no longer used.
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -50,7 +52,9 @@ export function inScript(code) {
     if (n.type === 'TemplateLiteral' && up[0]?.type !== 'TaggedTemplateExpression') {
       const items = []; n.quasis.forEach((q, i) => { items.push(...chars(code, q.start, q.end)); const e = n.expressions[i]; if (e) items.push({ node: e, at: q.end, to: n.quasis[i + 1].start }); }); add(items, '`', n, up);
     }
-    for (const k of Object.keys(n)) { const v = n[k]; if (k === 'type' || !v || typeof v !== 'object') continue; if (Array.isArray(v)) for (const x of v) walk(x, [n, ...up]); else walk(v, [n, ...up]); }
+    if (n.type === 'Property' && (n.key.name || n.key.value) === 'zh' && up[0]?.properties.some(p => (p.key?.name || p.key?.value) === 'en')) return;
+    const both = n.type === 'CallExpression' && /^(word|part)$/.test(n.callee.name || '') ? n.arguments : [];
+    for (const k of Object.keys(n)) { const v = n[k]; if (k === 'type' || !v || typeof v !== 'object') continue; if (Array.isArray(v)) for (const [i, x] of v.entries()) { if (v === both && /^(Literal|TemplateLiteral)$/.test(x.type) && HAN.test(code.slice(x.start, x.end)) && both[i + 1] && /^(Literal|TemplateLiteral)$/.test(both[i + 1].type) && !HAN.test(code.slice(both[i + 1].start, both[i + 1].end))) continue; walk(x, [n, ...up]); } else walk(v, [n, ...up]); }
   };
   walk(parse(code, { ecmaVersion: 'latest', sourceType: 'module', allowHashBang: true }), []); return found.sort((a, b) => a.start - b.start || b.end - a.end);
 }

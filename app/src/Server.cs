@@ -1,5 +1,6 @@
 // The local server (server\server.mjs), run without a window. It ends by itself when this program ends, because its input closes.
 using System.Diagnostics;
+using static KgReader.Words;
 namespace KgReader;
 
 sealed class ServerError(string message) : Exception(message);
@@ -26,14 +27,14 @@ sealed class Server : IDisposable
         if (Path.Combine(Program.Home, "runtime", "node.exe") is var ours && File.Exists(ours)) return ours;
         foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "nodejs")))
             try { var f = Path.Combine(dir.Trim('"'), "node.exe"); if (File.Exists(f)) return f; } catch (ArgumentException) { }
-        throw new ServerError("找不到 Node.js。請先安裝 Node.js 22.13 以上的版本，再重新打開。");
+        throw new ServerError(T("找不到 Node.js。請先安裝 Node.js 22.13 以上的版本，再重新打開。", "Node.js was not found. Install Node.js 22.13 or later, then open KG Reader again."));
     }
 
     /// <summary>Says so when files are missing. Opened inside the zip, the program stands alone, without even the loader of the browser part, so this comes before everything else.</summary>
     internal static void Whole()
     {
-        if (!File.Exists(Path.Combine(Program.Home, "server", "server.mjs"))) throw new ServerError("其他檔案不在旁邊。\n請先把整個 zip 解壓縮，再打開裡面的 KGReader.exe。");
-        if (!Directory.Exists(Path.Combine(Program.Home, "node_modules", "pdfjs-dist"))) throw new ServerError("需要的套件還沒安裝。請在專案資料夾執行一次 start.cmd。");
+        if (!File.Exists(Path.Combine(Program.Home, "server", "server.mjs"))) throw new ServerError(T("其他檔案不在旁邊。\n請先把整個 zip 解壓縮，再打開裡面的 KGReader.exe。\n用安裝檔裝的，再執行一次安裝檔就好。", "The other files are not next to this one.\nUnpack the whole zip first, then open KGReader.exe in it.\nIf you used the setup, run it again."));
+        if (!Directory.Exists(Path.Combine(Program.Home, "node_modules", "pdfjs-dist"))) throw new ServerError(T("需要的套件還沒安裝。請在專案資料夾執行一次 start.cmd。", "The packages it needs are not installed. Run start.cmd in the project folder once."));
     }
 
     async Task<string> Start()
@@ -43,11 +44,11 @@ sealed class Server : IDisposable
         {
             var (address, busy, code) = await Run(node);
             if (address != null) return address;
-            if (busy == null) throw new ServerError($"閱讀器的伺服器沒有啟動（代碼 {code}）。細節在 {Path.Combine(Program.Data, "app.log")}");
+            if (busy == null) throw new ServerError(T($"閱讀器的伺服器沒有啟動（代碼 {code}）。細節在 ", $"The reader's server did not start (code {code}). Details are in ") + Path.Combine(Program.Data, "app.log"));
             Waiting?.Invoke();
             using var http = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(2) };
             while (!stopping) try { await Task.Delay(1000); await http.GetAsync(busy + "health"); } catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { break; }
-            if (stopping) throw new ServerError("已結束。");
+            if (stopping) throw new ServerError(T("已結束。", "Closed."));
         }
     }
 
@@ -80,7 +81,7 @@ sealed class Server : IDisposable
     async Task Revive()
     {
         falls.Enqueue(DateTime.Now); while (falls.Peek() < DateTime.Now.AddMinutes(-5)) falls.Dequeue();
-        if (falls.Count > 3) { Gone?.Invoke("閱讀器的伺服器一直停掉。細節在 " + Path.Combine(Program.Data, "app.log")); return; }
+        if (falls.Count > 3) { Gone?.Invoke(T("閱讀器的伺服器一直停掉。細節在 ", "The reader's server keeps stopping. Details are in ") + Path.Combine(Program.Data, "app.log")); return; }
         try { Back?.Invoke(await Address()); } catch (Exception e) { Gone?.Invoke(e.Message); }
     }
 

@@ -4,7 +4,7 @@ import { host } from './host.js';
 import { md, plain } from './md.js';
 import { esc, icon, math, fitTex, turnHtml, boxText, stepsHtml, didHtml, askHtml, aboutHtml, quoteHtml, keptHtml, names, modelName, toolNow, KIND, MODE, DEST } from './render.js';
 import { setupDialogs } from './dialogs.js';
-import { dayOf, timeOf, amount, answers } from './lang.js';
+import { dayOf, timeOf, amount, answers, listed } from './lang.js';
 import { prefs, setPrefs, onPrefs, has } from './prefs.js';
 import { setupSettings } from './settings.js';
 import { VENDOR, card, nobody, press, underWay } from './ready.js';
@@ -19,11 +19,13 @@ import { stamp } from './pdfsave.js';
 import { openLesson, printLesson, setupLesson, first, QUOTED } from './lessonui.js';
 import { NAMES } from './lesson.js';
 import * as files from './recent.js';
+import * as pics from './pics.js';
+import { setupHome } from './home.js';
 import { nest, letters, offset, places as wordsIn, holds, unfold } from './threads.js';
 import { setupMap, MAPASK } from './mindmap.js';
 import { setupAsks, placeOf, listHtml as questions } from './asks.js';
 import { setupLayout, pageLook, WIDTHS } from './layoutmenu.js';
-import { setupShelves, carry, putBtn } from './shelves.js';
+import { setupShelves, carry, putBtn, itemOf } from './shelves.js';
 
 const $ = i => document.getElementById(i);
 // What this browser remembers by itself: place in each file, unsent questions, zoom, panel width. Everything the user sets is in prefs.
@@ -163,7 +165,7 @@ async function open(file, handle, path = '') {
   try { next = await openFile(file, limits); }
   catch (e) { console.warn(e); return fail(e instanceof DocError ? e.message : '這個檔案打不開。'); }
   if (my !== opening) return next.close();
-  if (doc?.sha256 === next.sha256) { startPage(false); next.close(); doc.name = next.name; doc.handle = handle || doc.handle; doc.path = path || doc.path; $('where').textContent = doc.name; $('where').title = doc.path || doc.name; title(); shown(); files.keep(doc.sha256, doc.name, doc.pages, handle, doc.path); return toast('這個檔案已經開著。'); }
+  if (doc?.sha256 === next.sha256) { startPage(false); next.close(); doc.name = next.name; doc.handle = handle || doc.handle; doc.path = path || doc.path; $('where').textContent = doc.name; $('where').title = doc.path || doc.name; title(); shown(); files.keep(doc.sha256, doc.name, doc.pages, handle, doc.path, undefined, true, mode === 'private'); return toast('這個檔案已經開著。'); }
   return enter(next, my, fail, { handle, path });
 }
 /** Opens an edition of a lesson. `facts`: what was being read in another edition, to go on at the same subject. */
@@ -196,9 +198,9 @@ async function enter(next, my, fail, { handle, path = '', at: goal } = {}) {
   }
   if (doc.kind === 'lesson') for (const m of rec.marks) doc.spot(m);
   doc.texts = texts; doc.textsReady = textsReady; doc.handle = handle || doc.handle; doc.path = path || doc.path || ''; shown();
-  mark = null; trail.length = 0; mapBack = false; ret(); find.close(); setMode(false); map.show(false); $('bMap').hidden = doc.kind === 'image'; busy(); files.keep(doc.sha256, doc.name, doc.pages, handle, doc.path, doc.kind === 'lesson' ? { id: doc.id, kind: doc.set.kind } : undefined);
+  mark = null; trail.length = 0; mapBack = false; ret(); find.close(); setMode(false); map.show(false); $('bMap').hidden = doc.kind === 'image'; busy(); files.keep(doc.sha256, doc.name, doc.pages, handle, doc.path, doc.kind === 'lesson' ? { id: doc.id, kind: doc.set.kind } : undefined, true, mode === 'private');
   try { sessionStorage.setItem('kgr.open', doc.sha256); } catch { } LS.set('last', doc.sha256);
-  $('empty').hidden = true; $('mark').toggleAttribute('hidden', true);
+  $('empty').hidden = true; $('nav').inert = $('vp').inert = $('side').inert = false; $('mark').toggleAttribute('hidden', true);
   for (const i of ['pages', 'bOpen', 'pager', 'zoom', 'bar', 'bSel', 'bPen', 'bPop', 'bFind', 'bToc', 'bAsk']) $(i).hidden = false; les.heads(); drawer(LS.get('drawer', false));
   $('pt').textContent = doc.pages; $('where').textContent = doc.name; $('where').title = doc.path || doc.name; title();
   const draft = LS.get('draft', {})[draftKey(doc)]; $('q').value = draft?.q || ''; if (!draft?.ed || draft.ed === doc.set?.kind) quote ??= draft?.quote || null;
@@ -212,8 +214,8 @@ async function enter(next, my, fail, { handle, path = '', at: goal } = {}) {
 }
 /** The start page over the file that is open, to pick another one; Esc or its first button goes back. */
 function startPage(on, to) {
-  $('openm').hidden = true; if (!doc) return; if (on) map.show(false); $('empty').hidden = !on; if (!on) return $('vp').focus({ preventScroll: true });
-  peek.close(); closePop(); setMode(false); setPen(false); $('bBack').hidden = false; $('bBack').lastElementChild.textContent = `回到 ${doc.name}`; start().then(() => { if (to) $(to).scrollIntoView({ block: 'nearest' }); }); $('bBack').focus();
+  $('openm').hidden = true; if (!doc) return; if (on) map.show(false); $('empty').hidden = !on; $('nav').inert = $('vp').inert = $('side').inert = on; if (!on) return $('vp').focus({ preventScroll: true });
+  peek.close(); closePop(); setMode(false); setPen(false); $('bBack').hidden = false; $('bBack').lastElementChild.textContent = `回到 ${doc.name}`; hub.anew(); picture().finally(start); if (to) hub.to(to); $('bBack').focus();
 }
 /** A lesson has new content or is shown in another way: places, marks and texts are worked out again, and the reader stays at the same paragraph. */
 async function relaid(patch, fresh, block) {
@@ -228,7 +230,7 @@ async function relaid(patch, fresh, block) {
 }
 /** Before another file takes the place of this one. A running question goes on; its answer lands in the record of its own file. */
 function leave() {
-  if (!doc) return; savePlace(); saveDraft(); view.freeze(); spot = null; if (cur) cur.edit = false;
+  if (!doc) return; savePlace(); picture(); saveDraft(); view.freeze(); spot = null; if (cur) cur.edit = false;
   if (working(doc)) held.set(doc.sha256, { doc, rec, cur, chat, quote, mode, texts, keys, textsReady }); else doc.close();
 }
 /** Page texts, read in the background: for whole-document questions, for checking citations, and for the "other pages" context of a box. */
@@ -247,7 +249,14 @@ const view = pageView($('vp'), $('pages'), {
   moved(turned) { scrolled(); peek.close(); if (turned) controls(); clearTimeout(placeTimer); placeTimer = setTimeout(savePlace, 250); const t = trail.at(-1), w = view.where(); if (t && w.n === t.n && Math.abs(w.y - t.y) < 0.12) { trail.pop(); ret(); } },
 }, pageLook());
 let placeTimer = 0;
-const savePlace = () => { clearTimeout(placeTimer); const w = doc && view.doc === doc && view.where(); if (w) inToc(); if (w) LS.put('pos', doc.sha256, { n: w.n, y: +w.y.toFixed(4) }); };
+/** The page that is being read, for the start page. Nothing is kept of a file that cannot be opened from there, nor while 匿名 is on. */
+let picTimer = 0, taken = ''; const picSoon = ms => { clearTimeout(picTimer); picTimer = setTimeout(picture, ms); };
+async function picture() {
+  clearTimeout(picTimer); const d = doc, n = view.page, p = view.live.get(n), r = rec; if (!d || view.doc !== d || !d.handle || d.kind === 'lesson' || mode === 'private') return;
+  const kept = { boxes: r.boxes.filter(b => !b.unsaved && boxMode(b) === 'normal'), marks: r.marks }, key = [d.sha256, n, kept.boxes.length, kept.marks.length].join(); if (key === taken || !p) return; if (!p.el.dataset.ready) return picSoon(600);
+  taken = key; await pics.take(d, n, kept, p.el.querySelector('canvas')).catch(e => { taken = ''; console.warn(e); });
+}
+const savePlace = () => { clearTimeout(placeTimer); const w = doc && view.doc === doc && view.where(); if (w) inToc(); if (w) { LS.put('pos', doc.sha256, { n: w.n, y: +w.y.toFixed(4) }); picSoon(1200); } };
 const page = () => view.page;
 /** Everything in the top bar that depends on the page and the zoom. */
 function controls() {
@@ -633,7 +642,7 @@ function turnTo(m) {
   if (m === mode) return; const b = cur, other = !!boxMode(b) && boxMode(b) !== m; mode = m;
   if (m === 'private') { aside = chat; chat = null; asideBox = other ? b : null; if (other) cur = null; }
   else { const same = asideBox && b?.page === asideBox.page && `${b.rect}` === `${asideBox.rect}`; chat = aside; aside = null; if (!b || other || same) cur = asideBox; asideBox = null; if (ofAnswer(quote)) quote = null; unseen = true; }
-  if (cur !== b) drawBoxes(); map.draw();
+  if (cur !== b) drawBoxes(); map.draw(); if (doc) files.hush(doc.sha256, m === 'private');
 }
 /** Puts a conversation into the panel, at its last question. The switch for 匿名 follows it. */
 function toChat(c) { turnTo(modeOf(c)); chat = c; unseen = true; side(true, 'paper'); }
@@ -650,7 +659,7 @@ function composer() {
   $('ask').classList.toggle('priv', m === 'private');
   dials(); const level = prefs[vendor(model) + 'Ask'], free = level === 'same' && plans.codex.free;
   const sends = [...(p ? ['整份文字', prefs.pagePicture && !isLes() && '這頁的畫面'] : ['框選的圖', '相關文字']), m === 'normal' && plans.notes && prefs[p ? 'kgPaper' : 'kg'] && '找到的筆記'].filter(Boolean);
-  $('nda').textContent = nobody(plans) ? '' : `${sends.slice(0, -1).join('、')}${sends.length > 1 ? '和' : ''}${sends.at(-1)}會送給 ${who()}，有 NDA 的不要問。` + (m === 'private' ? (stays(t) ? '沒有工具，不讀電腦的記憶。' : '沒有工具，不讀電腦的記憶，關掉分頁就清掉。') : level === 'all' ? '它能用電腦的工具和記憶，改檔案、跑指令都不會先問你。' : free ? '你的 Codex 設定是完全存取，它動手前不會先問。' : level === 'auto' ? '它能用電腦的工具和記憶，有風險的動作才會問你。' : '它能用電腦的工具和記憶，要動手時會先問你。');
+  $('nda').textContent = nobody(plans) ? '' : `${listed(sends)}會送給 ${who()}，有 NDA 的不要問。` + (m === 'private' ? (stays(t) ? '沒有工具，不讀電腦的記憶。' : '沒有工具，不讀電腦的記憶，關掉分頁就清掉。') : level === 'all' ? '它能用電腦的工具和記憶，改檔案、跑指令都不會先問你。' : free ? '你的 Codex 設定是完全存取，它動手前不會先問。' : level === 'auto' ? '它能用電腦的工具和記憶，有風險的動作才會問你。' : '它能用電腦的工具和記憶，要動手時會先問你。');
   $('nda').classList.toggle('fg', m === 'normal' && level === 'all');
 }
 /** With the answers about a box on screen and no other box to go back to, the same place on the page is asked about from the start. */
@@ -729,7 +738,7 @@ const jobAt = t => (t === (tab === 'paper' ? chat : tab === 'ask' ? cur : null) 
 /** Steps, permission questions and text so far of a running question, if it is on screen. */
 function fillJob(t) {
   const my = t.job, e = my && jobAt(t); if (!e) return;
-  e.querySelector('.steps').innerHTML = stepsHtml(my.steps); e.querySelector('.asks').innerHTML = my.asks.map(a => askHtml(a, who(my.model), vendor(my.model) !== 'codex' && prefs[vendor(my.model) + 'Ask'] === 'ask')).join('');
+  e.querySelector('.steps').innerHTML = stepsHtml(my.steps); const asks = e.querySelector('.asks'), cards = my.asks.map(a => askHtml(a, who(my.model), vendor(my.model) !== 'codex' && prefs[vendor(my.model) + 'Ask'] === 'ask')).join(''); if (asks.kgrWas !== cards) { asks.innerHTML = cards; asks.kgrWas = cards; } // a new step must not take a button away under the mouse
   e.querySelector('.stage').textContent = my.asks.length ? '在等你允許' : my.stage; liveText(t);
 }
 let follows = true, liveAt = 0, liveTimer = 0;
@@ -992,8 +1001,12 @@ $('att').onclick = e => { if (e.target.closest('button')) { if (tab === 'paper')
 /** The server's copy of a conversation after something was done with one of its answers. */
 function answered(saved, c = chat) { const x = rec.chats.find(v => v.id === saved.id) || c; if (x) { Object.assign(x, saved); if (!saved.unsaved) delete x.unsaved; } if (tab === 'paper') keepScroll(paper); }
 const dialogs = setupDialogs($('dlg'), { toast, saved: (b, box, turnId) => { if (!box.rect) return answered(box, b); put(b, box); if (cur === b) { keepScroll(panel); $('log').querySelector(`[data-t="${turnId}"] .sug`)?.scrollIntoView({ block: 'nearest' }); } } });
+// the start page: its lists, and what each of them shows on the right
+const LISTS = [['recent', '最近'], ['wsp', '工作區']];
+LISTS.push(['lessons', '教材']);
+const hub = setupHome(LISTS); hub.look('wsp', r => shelves.look(r)); hub.look('lessons', r => les.look(r)); hub.turned = id => { if (id === 'wsp') shelves.enter(); };
 const shelves = setupShelves({
-  doc: () => doc, host, choose: (x, e) => choose(x, e), last: id => LS.get('ed', {})[id] || 'textbook', limits: () => limits, kinds: PICK, pick, row: fileRow, at: placed, toast, did, get: LS.get, set: LS.set, home: () => startPage(true),
+  doc: () => doc, host, choose: (x, e) => choose(x, e), last: id => LS.get('ed', {})[id] || 'textbook', limits: () => limits, kinds: PICK, pick, row: fileRow, look: fileLook, at: placed, toast, did, get: LS.get, set: LS.set, home: () => { startPage(true); hub.to('wsp'); }, tab: () => hub.to('wsp'), painted: n => hub.has({ wsp: n }),
 });
 const les = setupLesson({
   doc: () => doc, where: () => view.where(), open: openLes, relaid, show: (n, y) => jump(() => view.back({ n, y: y - 0.02 })).then(controls), last: id => LS.get('ed', {})[id] || 'textbook', outdated: () => outdated,
@@ -1054,7 +1067,7 @@ const choose = (o, e) => { if (host && o.path && (e.ctrlKey || e.metaKey)) { $('
 $('openm').onkeydown = e => { const l = [...$('openm').querySelectorAll('button')], i = l.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); l[(i + d + l.length) % l.length].focus(); } if (e.key === 'Escape') { e.stopPropagation(); $('openm').hidden = true; $('bOpen').focus(); } };
 $('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; open(f); };
 let depth = 0; const hasFile = e => [...e.dataTransfer?.types || []].includes('Files');
-const over = on => { $('drop').hidden = !on || !$('empty').hidden; $('empty').classList.toggle('over', on); }; // before the first file, the frame on the start page is the target
+const over = on => { $('drop').hidden = !on || !$('empty').hidden; $('empty').classList.toggle('over', on); }; // on the start page its frame is the target, or the side with the picture
 addEventListener('dragenter', e => { if (hasFile(e)) { depth++; over(true); } });
 addEventListener('dragleave', e => { if (hasFile(e) && --depth <= 0) { depth = 0; over(false); } });
 addEventListener('dragover', e => { if (hasFile(e)) { e.preventDefault(); $('empty').classList.toggle('over', !shelves.over(e)); } });
@@ -1215,17 +1228,53 @@ $('spec').innerHTML = `<div class="sheet"><s></s><s></s><s class="hl"></s><s cla
 /** Of the editions of a lesson only the one that was read last. */
 const once = list => list.filter((o, i) => !o.lesson || list.findIndex(x => x.lesson?.id === o.lesson.id) === i);
 function placed(sha) { const p = LS.get('pos', {})[sha]; return p?.n || p || 1; }
+/** How far a file was read, in words. */
+const farOf = (o, n) => (o.pages > 1 ? `第 ${n} 頁，共 ${o.pages} 頁` : o.kind === 'image' || /\.(png|jpe?g|webp)$/i.test(o.name) ? '圖片' : '共 1 頁');
+const isBook = o => !!o.lesson || o.kind === 'lesson';
+/** The first page of a file, small; lines on white until there is a picture. */
+const coverHtml = o => `<span class="hcov${isBook(o) ? ' bk0' : ''}">${pics.cover(o.sha) ? `<img src="${pics.cover(o.sha)}" alt="">` : ''}</span>`;
 /** One file in a list: how far it was read, and what was done with it. */
 function fileRow(o, c = {}) {
   const n = Math.min(placed(o.sha), o.pages), done = [c.marks && `${c.marks} 條畫線`, c.asks && `${c.asks} 題`].filter(Boolean).join('，');
-  return `<button type="button" data-sha="${esc(o.sha)}" title="${esc(o.path || o.name)}">${icon(o.lesson || o.kind === 'lesson' ? 'book' : 'doc')}<span><b>${esc(o.name)}</b><small>${o.kind === 'lesson' ? '教材' : o.pages > 1 ? `第 ${n} 頁，共 ${o.pages} 頁` : '圖片或單頁'}${done ? '，' + done : ''}</small>${o.pages > 1 ? `<i class="pr"><i style="width:${n / o.pages * 100}%"></i></i>` : ''}</span><time>${day(o.at)}</time></button>`;
+  return `<button type="button" data-sha="${esc(o.sha)}" title="${esc(o.path || o.name)}">${coverHtml(o)}<span><b>${esc(o.name)}</b><small>${o.kind === 'lesson' ? '教材' : farOf(o, n)}${done ? '，' + done : ''}</small>${o.pages > 1 ? `<i class="pr"><i style="width:${n / o.pages * 100}%"></i></i>` : ''}</span><time>${day(o.at)}</time></button>`;
+}
+/** The file on the right of the start page: the page it was left at, with what was drawn on it, how far that is, and the last question. */
+async function fileLook(o, c = {}, go = e => choose(o, e)) {
+  const p = isBook(o) ? null : await pics.page(o.sha), many = o.pages > 1, n = many ? Math.min(placed(o.sha), o.pages) : 1, q = c.last?.q, done = [c.marks && `${c.marks} 條畫線`, c.asks && `${c.asks} 題`].filter(Boolean).join('，'); if (!p) drawLater(o);
+  const at = ([x, y, w, h]) => `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%`, name = o.title || p?.title || pics.heading('', o.name), open = many && n > 1 ? `從第 ${n} 頁接著讀` : '打開';
+  return {
+    open, press: e => { if (e.target.closest('[data-open]')) go(e); },
+    leaf: isBook(o) ? `<span class="hbk"><b>${esc(name)}</b></span>` : p ? `<span class="pgi" style="aspect-ratio:${p.w}/${p.h};--r:${p.w / p.h}"><img src="${p.src}" alt="">${p.marks.map(([k, ...r]) => `<s class="mk c-${esc(k)}" style="${at(r)}"></s>`).join('')}${p.boxes.map(r => `<i class="hbx" style="${at(r)}"></i>`).join('')}</span>` : '<span class="pgi none" style="aspect-ratio:210/297;--r:.707"></span>',
+    tell: `<h2>${esc(name)}</h2>${name === pics.heading('', o.name) ? '' : `<p class="fn">${esc(o.name)}</p>`}<p>${isBook(o) ? '教材' : farOf(o, n)}${done ? '，' + done : ''}</p>${many ? `<i class="pr"><i style="width:${n / o.pages * 100}%"></i></i>` : ''}${q ? `<div class="hq"><span>${c.last.page ? `上次框第 ${c.last.page} 頁問` : '上次問'}</span><p>${esc(q)}</p></div>` : ''}<div class="ws" data-it="${esc(JSON.stringify(itemOf(o)))}"><button type="button" class="pri" data-open>${open}</button>${shelves.on ? `<button type="button" class="ln" data-put>${icon('shelf')}放進工作區</button>` : ''}</div>`,
+  };
+}
+/**
+ * Files from before there were pictures get theirs while nobody waits for anything: one at a time, and only when they can be read without asking.
+ * Never while 匿名 is on, nor for a file that was only read in it. An older version did not write that down: there, something kept from a normal conversation has to show it.
+ */
+const openly = r => !!(r?.chats?.some(c => c.turns.length && modeOf(c) === 'normal') || r?.boxes?.some(b => boxMode(b) === 'normal'));
+const waiting = [], tried = new Set(); let filling = false;
+function drawLater(o) { if (isBook(o) || tried.has(o.sha)) return; tried.add(o.sha); waiting.push(o); if (!filling) drawAll(); }
+async function drawAll() {
+  filling = true; await pics.ready();
+  while (waiting.length && !$('empty').hidden) {
+    const o = waiting.shift(), was = await files.find(o.sha); if (mode === 'private' || was?.quiet) { tried.delete(o.sha); continue; } await new Promise(ok => (window.requestIdleCallback || setTimeout)(ok, { timeout: 1000 }));
+    try {
+      const { doc: r } = await api('doc', { sha256: o.sha }); if (was?.quiet === undefined && (was?.at || LS.get('pos', {})[o.sha]) && !openly(r)) { tried.delete(o.sha); continue; }
+      const known = o.handle ? o : was, h = host && o.path ? (await host.peek(o.path)).handle : known?.handle && await files.allowed(known) === 'granted' ? known.handle : null, f = await h?.getFile(); if (!f || f.size > 8e7 || $('empty').hidden) continue;
+      const d = await openFile(f, limits); try { if (d.sha256 !== o.sha || mode === 'private') continue; await pics.take(d, Math.min(placed(o.sha), d.pages), { boxes: (r?.boxes || []).filter(b => boxMode(b) === 'normal'), marks: r?.marks || [] }); } finally { d.close(); }
+      for (const e of document.querySelectorAll(`#home [data-sha="${CSS.escape(o.sha)}"] .hcov`)) e.outerHTML = coverHtml(o); hub.fresh();
+    } catch (e) { console.warn(e); }
+  }
+  filling = false;
 }
 async function start() {
-  const [all] = await Promise.all([files.recent(), shelves.load()]), list = once(all).slice(0, 8), e = $('recent'); e.hidden = !list.length; $('empty').classList.toggle('back', !!list.length); shelves.paint();
+  const [all] = await Promise.all([files.recent(), shelves.load(), pics.ready()]), list = once(all).slice(0, 12), e = $('recent'); shelves.paint();
   const { counts } = list.length ? await api('counts', { list: list.map(o => (o.lesson && !stale ? { sha: o.sha, lesson: o.lesson.id } : o.sha)) }).catch(() => ({ counts: {} })) : { counts: {} };
-  les.start(day, shelves.on).then(n => { if (n) $('empty').classList.add('back'); shelves.paint(); });
-  e.innerHTML = `<h2>接著讀</h2><div class="rl">${list.map(o => `<div class="ri" ${carry(o)}>${fileRow(o, counts[o.sha])}${shelves.on ? putBtn.replace('sq put', 'sq b2') : ''}<button type="button" class="sq" data-rm="${esc(o.sha)}" aria-label="從清單拿掉" title="從清單拿掉，不會刪檔案">${icon('close')}</button></div>`).join('')}</div>`;
+  les.start(day, shelves.on).then(n => hub.has({ lessons: n || (has.lessons ? 0 : false) }));
+  e.innerHTML = `<div class="rl">${list.map(o => `<div class="ri" data-v="${esc(o.sha)}" ${carry(o)}>${fileRow(o, counts[o.sha])}${shelves.on ? putBtn.replace('sq put', 'sq b2') : ''}<button type="button" class="sq" data-rm="${esc(o.sha)}" aria-label="從清單拿掉" title="從清單拿掉，不會刪檔案">${icon('close')}</button></div>`).join('')}</div>`;
   e.onclick = async x => { const b = x.target.closest('button'); if (!b) return; if (b.dataset.rm) { await files.drop(b.dataset.rm); return start(); } const o = list.find(v => v.sha === b.dataset.sha); if (o) choose(o, x); };
+  hub.look('recent', r => { const o = list.find(v => v.sha === r.dataset.v); return o && fileLook(o, counts[o.sha]); }); hub.has({ recent: list.length || false }); for (const o of list) if (!pics.cover(o.sha)) drawLater(o);
   let was; try { was = sessionStorage.getItem('kgr.open'); } catch { } const o = list.find(x => x.sha === was);
   if (o && !doc && !opening && !host) reopen(o, false); // the page was only reloaded
 }

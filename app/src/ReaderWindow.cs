@@ -4,11 +4,12 @@ using Microsoft.Web.WebView2.WinForms;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using static KgReader.Words;
 namespace KgReader;
 
 sealed class ReaderWindow : Form
 {
-    const string Filter = "PDF 或圖片|*.pdf;*.png;*.jpg;*.jpeg;*.webp|所有檔案|*.*";
+    static string Filter => T("PDF 或圖片", "PDF or image") + "|*.pdf;*.png;*.jpg;*.jpeg;*.webp|" + T("所有檔案", "All files") + "|*.*";
     static readonly string[] Types = [".pdf", ".png", ".jpg", ".jpeg", ".webp"], Kept = ["undo", "redo", "cut", "copy", "paste", "pasteAndMatchStyle", "selectAll"];
 
     readonly ReaderApp app; readonly WebView2 view = new() { Dock = DockStyle.Fill, Visible = false }; readonly Label note = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Microsoft JhengHei UI", 11), UseMnemonic = false };
@@ -74,23 +75,26 @@ sealed class ReaderWindow : Form
         try
         {
             Server.Whole(); var env = app.Web(); var at = app.Server.Address(); _ = Slow(at);
-            await view.EnsureCoreWebView2Async(await env); if (IsDisposed) return; Prepare(view.CoreWebView2);
+            // Another KG Reader has the browser's folder open, in another language: wait until it is gone.
+            while (true) try { await view.EnsureCoreWebView2Async(await env); break; }
+                catch (System.Runtime.InteropServices.COMException x) when (x.HResult == unchecked((int)0x8007139F)) { if (note.Text != ReaderApp.Other) Say(ReaderApp.Other); await Task.Delay(1000); if (IsDisposed) return; }
+            if (IsDisposed) return; Prepare(view.CoreWebView2);
             Go(await at);
         }
-        catch (WebView2RuntimeNotFoundException) { Say("這台電腦缺少 Microsoft Edge WebView2。\n按這裡打開微軟的下載頁，裝好後再重新打開。", true); note.Cursor = Cursors.Hand; note.Click += (_, _) => Outside("https://developer.microsoft.com/microsoft-edge/webview2/#download"); }
+        catch (WebView2RuntimeNotFoundException) { Say(T("這台電腦缺少 Microsoft Edge WebView2。\n按這裡打開微軟的下載頁，裝好後再重新打開。", "This computer does not have Microsoft Edge WebView2.\nClick here for Microsoft's download page, install it, and open KG Reader again."), true); note.Cursor = Cursors.Hand; note.Click += (_, _) => Outside("https://developer.microsoft.com/microsoft-edge/webview2/#download"); }
         catch (Exception x) when (x is ServerError) { Say(x.Message, true); }
-        catch (Exception x) { Program.Log("window: " + x); Say("視窗打不開。細節在 " + Path.Combine(Program.Data, "app.log"), true); }
+        catch (Exception x) { Program.Log("window: " + x); Say(T("視窗打不開。細節在 ", "The window could not open. Details are in ") + Path.Combine(Program.Data, "app.log"), true); }
     }
-    async Task Slow(Task<string> at) { await Task.Delay(1500); if (!at.IsCompleted && !IsDisposed && note.Text == "") note.Text = "啟動中…"; }
+    async Task Slow(Task<string> at) { await Task.Delay(1500); if (!at.IsCompleted && !IsDisposed && note.Text == "") note.Text = T("啟動中…", "Starting…"); }
     internal void Say(string text, bool failed = false) { if (IsDisposed) return; note.Text = text; view.Visible = false; note.Visible = true; Program.Log("shown: " + text.Replace("\n", " ")); }
     internal void Go(string to) { if (IsDisposed || view.CoreWebView2 == null) return; address = to; Ready = false; first ??= File; view.CoreWebView2.Navigate(to); }
 
     void Prepare(CoreWebView2 w)
     {
         var s = w.Settings; s.AreBrowserAcceleratorKeysEnabled = s.IsStatusBarEnabled = s.IsZoomControlEnabled = s.IsPasswordAutosaveEnabled = s.IsGeneralAutofillEnabled = s.IsSwipeNavigationEnabled = false; s.AreDevToolsEnabled = Program.Test;
-        w.DocumentTitleChanged += (_, _) => Text = w.DocumentTitle.Replace("，KG Reader", "") is { Length: > 0 } t ? t : "KG Reader";
+        w.DocumentTitleChanged += (_, _) => Text = w.DocumentTitle.Replace("，KG Reader", "").Replace(", KG Reader", "") is { Length: > 0 } t ? t : "KG Reader";
         w.NavigationStarting += (_, e) => { if (address == null || !e.Uri.StartsWith(address, StringComparison.Ordinal)) { e.Cancel = true; if (e.IsUserInitiated) Outside(e.Uri); } };
-        w.NavigationCompleted += (_, e) => { if (e.IsSuccess) { note.Text = ""; view.Visible = true; note.Visible = false; if (!Program.Test && ActiveForm == this) view.Focus(); } else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) Say("連不上閱讀器的伺服器。", true); };
+        w.NavigationCompleted += (_, e) => { if (e.IsSuccess) { note.Text = ""; view.Visible = true; note.Visible = false; if (!Program.Test && ActiveForm == this) view.Focus(); } else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) Say(T("連不上閱讀器的伺服器。", "The reader's server does not answer."), true); };
         w.NewWindowRequested += (_, e) => { e.Handled = true; Outside(e.Uri); };
         w.PermissionRequested += (_, e) => { e.State = Ours(e.Uri) && e.PermissionKind is CoreWebView2PermissionKind.FileReadWrite or CoreWebView2PermissionKind.ClipboardRead ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny; };
         w.ContextMenuRequested += (_, e) =>
@@ -115,21 +119,21 @@ sealed class ReaderWindow : Form
     /// <summary>A handle the page can read and, for the highlights, write.</summary>
     object? FileHandle(string? path) => path != null && Path.IsPathFullyQualified(path) && Types.Contains(Path.GetExtension(path).ToLowerInvariant()) && System.IO.File.Exists(path)
         ? view.CoreWebView2.Environment.CreateWebFileSystemFileHandle(path, CoreWebView2FileSystemHandlePermission.ReadWrite) : null;
-    void Give(int id, string? path)
+    void Give(int id, string? path, bool quiet = false)
     {
-        if (path != null && app.Bring(path, this)) { Tell(new { id, elsewhere = true }); return; }
+        if (path != null && !quiet && app.Bring(path, this)) { Tell(new { id, elsewhere = true }); return; }
         var h = FileHandle(path); if (h != null) Tell(new { id, path }, h); else Tell(new { id, path, missing = path != null });
     }
 
     internal void Open(string path)
     {
         var h = FileHandle(path); if (h != null) Tell(new { @do = "open", path }, h);
-        else Tell(new { @do = "say", text = System.IO.File.Exists(path) ? "打不開這種檔案。請選 PDF，或 PNG、JPEG、WebP 圖片。" : "找不到這個檔案：" + Path.GetFileName(path) });
+        else Tell(new { @do = "say", text = System.IO.File.Exists(path) ? T("打不開這種檔案。請選 PDF，或 PNG、JPEG、WebP 圖片。", "This kind of file cannot be opened. Choose a PDF, or a PNG, JPEG or WebP image.") : T("找不到這個檔案：", "This file was not found: ") + Path.GetFileName(path) });
     }
     internal static string? PickFile(IWin32Window? owner)
     {
         if (Program.Test) return Environment.GetEnvironmentVariable("KGR_APP_PICK");
-        using var d = new OpenFileDialog { Filter = Filter, Title = "打開 PDF 或圖片" }; return d.ShowDialog(owner) == DialogResult.OK ? d.FileName : null;
+        using var d = new OpenFileDialog { Filter = Filter, Title = T("打開 PDF 或圖片", "Open a PDF or an image") }; return d.ShowDialog(owner) == DialogResult.OK ? d.FileName : null;
     }
 
     static string? PickFolder(IWin32Window owner, string? at)
@@ -147,6 +151,7 @@ sealed class ReaderWindow : Form
             case "pick": BeginInvoke(() => { if (!IsDisposed) Give(id, PickFile(this)); }); break; // not inside the page's call: a dialog keeps its own message loop
             case "folder": var at = S("path"); BeginInvoke(() => { if (!IsDisposed) Tell(new { id, path = PickFolder(this, at) }); }); break;
             case "file": Give(id, S("path")); break;
+            case "peek": Give(id, S("path"), true); break;
             case "path": Give(id, with is { Count: > 0 } && with[0] is CoreWebView2File dropped ? dropped.Path : null); break;
             case "elsewhere": app.Open(S("path")!); break;
             case "now": File = S("path"); break;
@@ -186,7 +191,7 @@ sealed class ReaderWindow : Form
     void Bye(bool busy)
     {
         Remember();
-        if (busy && quitting && !Program.Test && MessageBox.Show(this, "還有一題沒有答完，現在結束就會停掉。\n要結束嗎？", "KG Reader", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) { asked?.TrySetResult(false); return; }
+        if (busy && quitting && !Program.Test && MessageBox.Show(this, T("還有一題沒有答完，現在結束就會停掉。\n要結束嗎？", "A question is still being answered. Quitting stops it.\nQuit anyway?"), "KG Reader", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) { asked?.TrySetResult(false); return; }
         if (busy && !quitting) { hiding = true; Program.Log("closed while a question is running; waiting for it"); Hide(); asked?.TrySetResult(true); return; } // the answer goes on; "idle" closes the window then
         leaving = true; asked?.TrySetResult(true); Close();
     }

@@ -7,8 +7,9 @@ import path from 'path';
 import { config, ROOT } from './config.mjs';
 import { InputError, checkSha, newId, readJson, writeJson } from './store.mjs';
 import * as shelves from './shelves.mjs';
+import { language, say } from './locale.mjs';
 
-const io = fs.promises, NAME = 'KG Reader 備份', MARK = 'kg-reader-backup.json', HELP = '怎麼找回.txt';
+const io = fs.promises, NAMES = { zh: 'KG Reader 備份', en: 'KG Reader backup' }, MARK = 'kg-reader-backup.json', HELP = { zh: '怎麼找回.txt', en: 'How to restore.txt' };
 const FILES = ['shelves.json', 'settings.json'], DIRS = ['docs', 'crops', 'lessons'];
 const FILE = () => path.join(config.dataDir, 'backup.json'), SOON = +process.env.KGR_BACKUP_MS || 10000;
 const there = p => io.access(p).then(() => true, () => false);
@@ -33,7 +34,7 @@ export async function place(p) {
 }
 /** Folders of Google Drive on this computer: its own drive, or a folder in the user's home when it mirrors. */
 async function clouds() {
-  const l = []; for (const r of [...await roots(), ...(process.env.KGR_DRIVES ? [] : [os.homedir()])]) for (const n of ['我的雲端硬碟', 'My Drive']) if (await there(path.join(r, n))) l.push(path.join(r, n, NAME));
+  const l = []; for (const r of [...await roots(), ...(process.env.KGR_DRIVES ? [] : [os.homedir()])]) for (const n of ['我的雲端硬碟', 'My Drive']) if (await there(path.join(r, n))) { const all = [language(), 'zh', 'en'].map(k => path.join(r, n, NAMES[k] || NAMES.en)); let had; for (const f of all) if (!had && await there(f)) had = f; l.push(had || all[0]); } // one that is there already goes before the name in this language
   return l;
 }
 
@@ -76,7 +77,7 @@ async function copyAll() {
   }
   if (!n && m?.id === s.id) { trouble = bad.length ? 'bad' : null; return keep({ seen: new Date().toISOString(), bad }); }
   const at = new Date().toISOString(); await write(MARK, JSON.stringify({ v: 1, id: s.id, computer: os.hostname(), at, files: Object.keys(done).length }, null, 1));
-  if (m?.id !== s.id) await write(HELP, `這是 KG Reader 在「${os.hostname()}」的備份：問答、畫線、截圖${await there(path.join(config.dataDir, 'lessons')) ? '、工作區和教材' : '和工作區'}。\r\nPDF 本身和匿名的問答不在這裡。\r\n\r\n要找回：打開 KG Reader 的設定，選「備份」，按「找回」。\r\n只會補上電腦裡沒有的，已經有的不會動。\r\n`);
+  if (m?.id !== s.id) await write(HELP[language()] || HELP.en, say(`這是 KG Reader 在「${os.hostname()}」的備份：問答、畫線、截圖${await there(path.join(config.dataDir, 'lessons')) ? '、工作區和教材' : '和工作區'}。\r\nPDF 本身和匿名的問答不在這裡。\r\n\r\n要找回：打開 KG Reader 的設定，選「備份」，按「找回」。\r\n只會補上電腦裡沒有的，已經有的不會動。\r\n`));
   if (state().folder === s.folder) keep({ done, at, seen: at, files: Object.keys(done).length, bad }); trouble = bad.length ? 'bad' : null;
 }
 /** Copies what is new. Calls that come while it runs wait for one more round. */

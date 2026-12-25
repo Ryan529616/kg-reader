@@ -1,5 +1,6 @@
-// Makes the download for Windows: one folder that needs no Node.js and no .NET on the computer it is opened on, and the zip of it.
-//   node tools/pack.mjs [folder for the result] [--offline]     default: tmp/pack
+// Makes the downloads for Windows: one folder that needs no Node.js and no .NET on the computer it is opened on, the zip of it, and the installer that puts it in place.
+//   node tools/pack.mjs [folder for the result] [--offline] [--zip]     default: tmp/pack
+// The installer needs Inno Setup 6 (https://jrsoftware.org/isinfo.php, or its ISCC.exe in ISCC). --zip: without the installer.
 // The Node.js that runs this script is the one that goes into the folder. --offline: only .NET packages that are already on this computer.
 import crypto from 'crypto';
 import fs from 'fs';
@@ -9,16 +10,17 @@ import path from 'path';
 import { spawn, spawnSync } from 'child_process';
 import { fileURLToPath } from 'url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), args = process.argv.slice(2), offline = args.includes('--offline'), out = path.resolve(args.find(a => !a.startsWith('--')) || path.join(ROOT, 'tmp/pack'));
-const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')), NAME = 'KG Reader', dir = path.join(out, NAME), zip = path.join(out, `KG-Reader-${version}-windows-x64.zip`), sums = path.join(out, 'SHA256SUMS.txt');
+const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')), NAME = 'KG Reader', dir = path.join(out, NAME), zip = path.join(out, `KG-Reader-${version}-windows-x64.zip`), setup = path.join(out, `KG-Reader-${version}-setup.exe`), sums = path.join(out, 'SHA256SUMS.txt');
 if (process.platform !== 'win32' || process.arch !== 'x64') throw new Error('This has to run on 64-bit Windows, with a 64-bit Node.js.');
 const run = (cmd, a, opt) => { const r = spawnSync(cmd, a, { stdio: 'inherit', windowsHide: true, ...opt }); if (r.status !== 0) throw new Error(`${path.basename(cmd)} ended with ${r.status ?? r.error?.message}`); };
 const copy = (from, to, skip) => fs.cpSync(from, path.join(dir, to), { recursive: true, filter: f => !skip?.test(path.basename(f)) });
 
 /* ---------- the program ---------- */
-for (const f of [dir, zip, sums]) fs.rmSync(f, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+const iscc = args.includes('--zip') ? null : [process.env.ISCC, ...[process.env['ProgramFiles(x86)'], process.env.ProgramFiles, path.join(process.env.LOCALAPPDATA || '', 'Programs')].map(d => d && path.join(d, 'Inno Setup 6/ISCC.exe'))].find(f => f && fs.existsSync(f)); if (iscc === undefined) throw new Error('Inno Setup 6 is not there. Install it, or leave the installer out with --zip.');
+for (const f of [dir, zip, setup, sums]) fs.rmSync(f, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
 run('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(ROOT, 'app/build.ps1'), '-Alone', '-Destination', dir, ...(offline ? ['-Offline'] : [])]);
 fs.mkdirSync(path.join(dir, 'runtime')); fs.copyFileSync(process.execPath, path.join(dir, 'runtime/node.exe'));
-for (const d of ['server', 'web']) copy(path.join(ROOT, d), d); for (const f of ['package.json', 'LICENSE']) copy(path.join(ROOT, f), f);
+for (const d of ['server', 'web', 'locales']) copy(path.join(ROOT, d), d); for (const f of ['package.json', 'LICENSE']) copy(path.join(ROOT, f), f);
 
 /* ---------- of the libraries, what the reader loads ---------- */
 const PARTS = { 'pdfjs-dist': ['package.json', 'LICENSE', 'legacy/build/pdf.min.mjs', 'legacy/build/pdf.worker.min.mjs', 'cmaps', 'standard_fonts', 'wasm', 'iccs'], katex: ['package.json', 'LICENSE', 'dist/katex.mjs', 'dist/katex.min.css', 'dist/fonts'], acorn: ['package.json', 'LICENSE', 'dist/acorn.mjs'] };
@@ -43,8 +45,9 @@ try {
   if (!seen.has('vendor/pdfjs/legacy/build/pdf.min.mjs') || !seen.has('vendor/katex/katex.mjs')) throw new Error('The page did not ask for its libraries: ' + [...seen].join(' ')); console.log(`Started, ${seen.size} files of the page are there.`);
 } finally { p.kill(); await new Promise(ok => (p.exitCode === null && p.signalCode === null ? p.on('exit', ok) : ok())); fs.rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
 
-/* ---------- the zip ---------- */
+/* ---------- the zip, and the installer ---------- */
 run(path.join(process.env.SystemRoot, 'System32/tar.exe'), ['-a', '-c', '-f', zip, '-C', out, NAME]);
-fs.writeFileSync(sums, `${crypto.createHash('sha256').update(fs.readFileSync(zip)).digest('hex')}  ${path.basename(zip)}\n`);
+if (iscc) run(iscc, ['/Qp', `/DVersion=${version}`, `/DSource=${dir}`, `/DOut=${out}`, path.join(ROOT, 'app/setup.iss')]); const made = iscc ? [setup, zip] : [zip];
+fs.writeFileSync(sums, made.map(f => `${crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex')}  ${path.basename(f)}\n`).join(''));
 const size = f => { const s = fs.statSync(f); return s.isDirectory() ? fs.readdirSync(f).reduce((n, x) => n + size(path.join(f, x)), 0) : s.size; }, mb = n => (n / 1048576).toFixed(1) + ' MB';
-console.log(`${zip}\n${mb(size(zip))}, unpacked ${mb(size(dir))}; Node.js ${process.versions.node}, .NET ${packs[0].version.match(/[\d.]+/)[0]}`);
+console.log(`${made.map(f => `${f}: ${mb(size(f))}`).join('\n')}\nUnpacked ${mb(size(dir))}; Node.js ${process.versions.node}, .NET ${packs[0].version.match(/[\d.]+/)[0]}`);

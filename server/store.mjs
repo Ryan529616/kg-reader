@@ -22,8 +22,11 @@ export const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8'
 
 const docFile = sha => at('docs', checkSha(sha) + '.json');
 export const getDoc = sha => readJson(docFile(sha));
-/** How much was done with a file. A lesson has several records; its questions count for all of them. */
-export const counts = (sha, more = []) => { const r = getDoc(sha), turns = l => (l || []).reduce((n, x) => n + x.turns.length, 0); return { marks: r?.marks?.length || 0, asks: turns(r?.boxes) + turns(r?.chats) + more.filter(s => s !== sha).reduce((n, s) => n + turns(getDoc(s)?.chats), 0) }; };
+/** How much was done with a file, and the question asked last: {q, page, at}. A lesson has several records; its questions count for all of them. */
+export const counts = (sha, more = []) => {
+  const r = getDoc(sha), all = [...(r?.boxes || []), ...[r, ...more.filter(s => s !== sha).map(getDoc)].flatMap(x => x?.chats || [])], turns = all.flatMap(x => x.turns.map(t => ({ q: String(t.question || '').slice(0, 300), page: x.rect ? x.page : 0, at: t.at || '' })));
+  return { marks: r?.marks?.length || 0, asks: turns.length, last: turns.reduce((a, t) => (!a || t.at > a.at ? t : a), null) };
+};
 
 const str = (v, n) => String(v ?? '').slice(0, n);
 export function cleanRect(r) {

@@ -15,6 +15,8 @@ export const host = wv ? {
   folder: path => call({ do: 'folder', path }),
   /** A file by its place on the disk: {handle} that may be read and written without asking again, or {missing}. */
   file: path => call({ do: 'file', path }),
+  /** The same, only to look at it: a window that has it open does not come to the front. */
+  peek: path => call({ do: 'peek', path }),
   /** Where a dropped or pasted file lies, '' when it is not on the disk. */
   pathOf: async file => { try { return (await call({ do: 'path' }, [file])).path || ''; } catch { return ''; } },
   /** {login, openWith}: starting with Windows, and the "open with" list. */

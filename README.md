@@ -1,79 +1,95 @@
 # KG Reader
 
-讀論文用的 PDF 閱讀器。看不懂的公式、圖、電路或表格，框起來就能問，解釋寫在旁邊。也可以問整篇，回答裡的頁碼點一下就跳到原文。
+English | [繁體中文](README.zh-TW.md)
 
-用的是你自己的 Claude、ChatGPT 或 Gemini 帳號，不用 API key。
+A PDF reader for papers. When you get stuck on a formula, a figure, a circuit or a table, draw a box around it and ask. The explanation appears next to the page. You can also ask about the whole paper, and select a page number in an answer to jump to that place in it.
 
-![框起一條公式，右邊寫出讀到的式子和解釋](docs/reader.png)
+It uses the Claude, ChatGPT or Gemini account you already have. You don't need an API key.
 
-（圖裡的文件是示範用的，回答是 Claude 當場給的。）
+![Drawing a box around a formula, reading the explanation, asking about the paper, and jumping to the sentence behind the answer](docs/demo.gif)
 
-## 下載
+(The document was made for this demo. The answers are Claude's, recorded once and played back faster.)
 
-1. 到 [Releases](https://github.com/Ryan529616/kg-reader/releases/latest) 下載檔名結尾是 `windows-x64.zip` 的那個檔案。瀏覽器如果提醒這個檔案不常見，選「保留」。
-2. 在檔案上按右鍵，選「解壓縮全部」。要先解壓縮，直接在 zip 裡打開不會動。
-3. 打開資料夾裡的 `KGReader.exe`。第一次會出現「Windows 已保護您的電腦」，因為我沒有買數位簽章。按「其他資訊」，再按「仍要執行」。
+## Download
 
-需要 64 位元的 Windows 11，不必另外安裝 Node.js 或 .NET。Windows 10 應該也能用，但我沒試過。開著 Smart App Control（智慧型應用程式控制）的電腦會直接擋下來，目前沒有辦法。
+1. Go to [Releases](https://github.com/Ryan529616/kg-reader/releases/latest) and download the file that ends in `setup.exe`. If your browser says it isn't commonly downloaded, choose **Keep**.
+2. Open it. The first time, Windows shows "Windows protected your PC", because I haven't paid for a code signing certificate. Choose **More info**, then **Run anyway**.
+3. Choose **Install**. It installs for your account only and doesn't ask for administrator rights.
 
-## 連上 AI
+You need 64-bit Windows 11. You don't need to install Node.js or .NET. Windows 10 should work too, but I haven't tried it. If Smart App Control is turned on, Windows blocks the file and there is no **Run anyway**. I don't have a way around that yet.
 
-三家選一家就好，開始頁會帶你裝、帶你登入。
+If you'd rather not install anything, download the `windows-x64.zip` file instead, choose **Extract all**, and open `KGReader.exe` in the extracted folder. It doesn't work from inside the zip.
 
-| | 官方程式 | 需要的帳號 |
+The interface is in English or Traditional Chinese and follows Windows. You can change it in the settings, and you can choose another language for the answers there too.
+
+## Connect your AI
+
+One of the three is enough. The start page helps you install it and sign in.
+
+| | Official program | Account you need |
 |---|---|---|
-| Claude | [Claude Code](https://code.claude.com/docs/en/setup) | 付費方案，Pro 以上 |
-| ChatGPT | [Codex](https://github.com/openai/codex) | 付費方案，Plus 以上 |
-| Gemini | [Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli) | 有 Google 帳號就好，免費也行 |
+| Claude | [Claude Code](https://code.claude.com/docs/en/setup) | A paid plan, Pro or higher |
+| ChatGPT | [Codex](https://github.com/openai/codex) | A paid plan, Plus or higher |
+| Gemini | [Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli) | Any Google account, free is fine |
 
-閱讀器會啟動你電腦上的官方程式，把問題交給它。登入都在官方程式裡完成，閱讀器不讀也不存你的密碼和登入憑證，用掉的是你自己方案的額度。
+The reader starts the official program on your computer and hands your question to it. You sign in inside that program. The reader never reads or stores your password or sign-in, and your questions count against your own plan.
 
-## 可以做什麼
+## What you can do
 
-- 框公式、圖、電路或表格來問。它會先寫出讀到什麼，再解釋，你可以先看它有沒有讀對。
-- 選一段文字來問、翻譯或畫線。
-- 問整篇的重點、方法、數字和限制。
-- 把論文畫成心智圖，挑幾個節點往下問。
-- 螢光筆和註記可以存回 PDF。
-- 回答可以存成 Markdown 筆記。選好筆記資料夾（例如 Obsidian 的 vault）之後，提問時會一起參考。
-- 也有工作區、雙頁、橫向捲動、夜間底色，還能備份到雲端資料夾。
+- Box a formula, figure, circuit or table and ask about it. It first writes down what it read and then explains it, so you can check that it read it correctly.
+- Select text to ask about it, translate it or highlight it.
+- Ask for the main points, the method, the numbers or the limitations of the whole paper.
+- Turn the paper into a mind map, and ask about one point or several together.
+- Save your highlights and notes back into the PDF.
+- Save answers as Markdown notes. If you choose a notes folder, such as an Obsidian vault, your notes are used as reference when you ask.
+- Group papers into workspaces, read two pages side by side, scroll sideways, switch to a dark page, and back up to a cloud folder.
 
-## 用之前先看一下
+![The mind map of a paper, with one branch selected](docs/mindmap.png)
 
-問的內容會送到你選的那一家。框選送的是框起來的圖和相關幾頁的文字。問整篇、選字來問、翻譯和畫心智圖，送的都是整份文字，太長的文件只挑相關的頁；除了心智圖，也會附上目前那一頁的畫面。掃描檔沒有文字，送的是頁面的圖。同一段對話前面問過的會一起送，選了筆記資料夾的話，也會附上找到的幾則筆記。所以**有保密協定的文件不要問**。我沒有架伺服器，不會收到任何東西。
+![The start page, with recent files on the left and a preview on the right](docs/start.png)
 
-各家怎麼用這些內容，要看你帳號的設定。Gemini 要多留意，Google 可能拿問答去改進產品，也可能由人員查看。在終端機執行 `agy`，輸入 `/config`，可以關掉 Enable Telemetry，但我沒辦法保證關了就完全不會用到。
+## Before you use it
 
-答案會錯，重要的數字和公式記得對照原頁。
+What you ask goes to the company you chose. For a box, that is the boxed image and the text of the related pages. For a question about the whole paper, a question about selected text, a translation or a mind map, it is the text of the whole document, or only the relevant pages if the document is very long. Except for mind maps, a picture of the current page goes along. The file name is sent too. Scanned files have no text, so pictures of the pages are sent. Earlier questions in the same conversation are sent again, and if you chose a notes folder, so are the few notes that match. So **don't ask about documents under a non-disclosure agreement**. I don't run a server, and nothing comes to me.
 
-平常的「一般」模式，等於是你自己的 Claude Code、Codex 或 Antigravity 在幫你讀，它們能用的檔案、記憶和工具，在這裡也能用。預設是要改東西之前先問你，但你在那些程式裡已經設成允許的，就不會再問。Gemini 在系統的暫存資料夾裡改檔案也不會問。
+How each company uses this content depends on your account settings. Be careful with Gemini: Google may use your questions and answers to improve its products, and people may review them. You can run `agy` in a terminal, type `/config` and turn off Enable Telemetry, but I can't promise that this stops every use.
 
-只想單純問答，就按對話右上角的圖示切到「匿名」。那裡沒有工具。問答、框起來的圖和心智圖在關掉視窗後就清掉，不留在這台電腦上，你自己存成筆記的才會留下。檔名和讀到哪一頁還是會記，方便下次接著讀。用 ChatGPT 時，Codex 還是會附上你自己寫的 `~/.codex/AGENTS.md`（有的話），閱讀器只能請它不要理會。
+Answers can be wrong. Check important numbers and formulas against the page.
 
-各家的規定以後可能會改。哪天有一家不能用了，就換另一家。
+In the default Normal mode, it is your own Claude Code, Codex or Antigravity that reads with you, and it can use the same files, memory and tools as it does elsewhere. By default it asks you before it changes anything, but it won't ask about things you have already allowed in that program. Gemini also doesn't ask before it changes files in the system's temporary folder.
 
-## 資料放在哪
+If you only want questions and answers, select the icon at the top right of the conversation to switch to Private. There are no tools there. The questions, the boxed images and the mind map are cleared when you close the window, and only what you saved as a note stays on this computer. The file name, the page you stopped at, and your highlights with their notes are still kept, so you can continue later. With ChatGPT, Codex still sends your own `~/.codex/AGENTS.md` if you have one. The reader can only ask it to ignore that file.
 
-問答、畫線和設定都在 `%LOCALAPPDATA%\KG Reader`，和程式分開。「一般」模式的對話也會留在 Claude Code、Codex 或 Antigravity 自己的紀錄裡。
+These companies may change their rules. If one of them stops working here, switch to another.
 
-關掉視窗後，程式還在工作列右邊的圖示裡待命。更新或移除之前，先在那個圖示上按右鍵，選「結束」。
+## Where your data is
 
-- **更新**：下載新的 zip 解壓縮，把舊的程式資料夾刪掉。紀錄都還在。
-- **移除**：刪掉程式資料夾和上面那個資料夾。有打開過「登入 Windows 時先待命」或「開啟檔案」清單的話，先到設定裡關掉。
+Questions, highlights and settings are in `%LOCALAPPDATA%\KG Reader`, away from the program. Conversations in Normal mode are also kept in the history of Claude Code, Codex or Antigravity.
 
-## 從原始碼執行
+After you close the window, the program waits as an icon at the right end of the taskbar.
 
-裝好 Node.js 22.13 以上的版本，執行 `start.cmd`，會在瀏覽器打開。
+- **Update**: download the new setup and run it. It closes KG Reader by itself, and your records stay.
+- **Remove**: go to **Settings > Apps > Installed apps** in Windows. It asks whether to delete your records as well, and keeps them unless you say yes. Your PDF files are never deleted.
+- **If you use the zip**: right-click the icon and choose **Quit** first. To update, extract the new zip and delete the old folder. To remove it, turn off **Start in the background when you sign in to Windows** and the **Open with** entry in the settings, then delete the program folder. To delete your records as well, also delete `%LOCALAPPDATA%\KG Reader`.
+- **From the zip to the setup**: quit KG Reader, run the setup, and delete the old folder. Your records are found again.
 
-要自己做下載檔，另外需要 .NET 10 以上的 SDK：
+## Run it from source
+
+Install Node.js 22.13 or later and run `start.cmd`. It opens in your browser.
+
+To build the downloads yourself, you also need the .NET 10 SDK or later, and [Inno Setup 6](https://jrsoftware.org/isinfo.php) for the setup file:
 
 ```
 npm ci
 node tools/pack.mjs
 ```
 
-## 授權
+The interface text in the code is in Traditional Chinese, and the English is in `locales/en.json`. `node tools/locale.mjs` lists what isn't translated yet.
 
-[MIT](LICENSE)。用到的 pdf.js（內含 core-js）、KaTeX、acorn、WebView2、.NET 和 Node.js 各有自己的授權，下載檔的 `licenses` 和 `node_modules` 裡都有原文。
+If something doesn't work, open an [issue](https://github.com/Ryan529616/kg-reader/issues), in English or Chinese.
 
-這是我自己做的獨立專案，和 Anthropic、OpenAI、Google 沒有關係。Claude、ChatGPT、Codex、Gemini 和 Antigravity 是各公司的商標。
+## License
+
+[MIT](LICENSE). pdf.js (with core-js), KaTeX, acorn, WebView2, .NET and Node.js have their own licenses. Their texts are in the `licenses` and `node_modules` folders of the download.
+
+This is my own independent project and has no connection with Anthropic, OpenAI or Google. Claude, ChatGPT, Codex, Gemini and Antigravity are trademarks of their owners.
